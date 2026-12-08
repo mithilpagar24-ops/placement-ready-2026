@@ -45,7 +45,7 @@ CUSTOM_CSS = """
         max-width: 1280px;
     }
     .hero-banner {
-        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0284c7 100%);
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0369a1 100%);
         padding: 1.5rem 1.8rem;
         border-radius: 14px;
         color: #ffffff;
@@ -66,6 +66,7 @@ CUSTOM_CSS = """
     }
     .kpi-card {
         background: #ffffff;
+        color: #0f172a;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 1rem 1.1rem;
@@ -76,7 +77,7 @@ CUSTOM_CSS = """
         font-size: 0.78rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: #64748b;
+        color: #475569;
         font-weight: 700;
         margin-bottom: 0.3rem;
     }
@@ -148,13 +149,15 @@ CUSTOM_CSS = """
     }
     .feedback-box {
         background: #f8fafc;
-        border-left: 4px solid #2563eb;
+        color: #0f172a;
+        border-left: 4px solid #1d4ed8;
         padding: 0.9rem 1.1rem;
         border-radius: 8px;
         margin-top: 0.6rem;
     }
     .section-card {
         background: #ffffff;
+        color: #0f172a;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 1rem 1.2rem;
@@ -211,12 +214,17 @@ def extract_pdf_text(uploaded_file: Any) -> tuple[str, Optional[str]]:
         )
 
 
-def render_skill_pills(skills: List[str], css_class: str, empty_msg: str) -> None:
+def render_skill_pills(
+    skills: List[str],
+    css_class: str,
+    empty_msg: str,
+    list_label: str = "Skill list",
+) -> None:
     if not skills:
         st.caption(empty_msg)
         return
-    html_pills = "".join(f'<span class="skill-pill {css_class}">{s}</span>' for s in skills)
-    st.markdown(html_pills, unsafe_allow_html=True)
+    html_pills = "".join(f'<span class="skill-pill {css_class}" role="listitem">{s}</span>' for s in skills)
+    st.markdown(f'<div role="list" aria-label="{list_label}">{html_pills}</div>', unsafe_allow_html=True)
 
 
 def build_bar_comparison_chart(subscores: Dict[str, float], benchmarks: Dict[str, int]) -> go.Figure:
@@ -250,7 +258,9 @@ def build_bar_comparison_chart(subscores: Dict[str, float], benchmarks: Dict[str
     fig.update_layout(
         title="Weighted Dimension Comparison vs. Recruiter Benchmark",
         barmode="group",
-        xaxis=dict(range=[0, 108], title="Score (0–100)"),
+        xaxis_title="Score (0–100)",
+        yaxis_title="Evaluation Dimension",
+        xaxis=dict(range=[0, 108]),
         yaxis=dict(autorange="reversed"),
         height=340,
         margin=dict(l=10, r=15, t=42, b=20),
@@ -366,6 +376,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
                 "Select Demo Student Profile",
                 options=sample_names,
                 index=sample_names.index(st.session_state["selected_sample_name"]),
+                help="Choose a pre-loaded student persona to auto-fill role, CGPA, DSA, projects, and resume text.",
             )
             if chosen_sample != st.session_state["selected_sample_name"]:
                 st.session_state["selected_sample_name"] = chosen_sample
@@ -379,7 +390,12 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
         role_options = list(ROLE_PROFILES.keys()) + ["Custom Job Description"]
         current_mode = st.session_state["target_mode"]
         mode_idx = role_options.index(current_mode) if current_mode in role_options else 0
-        target_mode = st.selectbox("Target Campus Role / JD Mode", options=role_options, index=mode_idx)
+        target_mode = st.selectbox(
+            "Target Campus Role / JD Mode",
+            options=role_options,
+            index=mode_idx,
+            help="Select a benchmark campus role or switch to Custom Job Description to paste any recruiter JD.",
+        )
         st.session_state["target_mode"] = target_mode
 
         if target_mode == "Custom Job Description":
@@ -388,6 +404,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
                 value=st.session_state["custom_jd_text"],
                 height=145,
                 placeholder="Paste any company JD here (required skills, CGPA cutoff, preferred tech stack)...",
+                help="Paste any recruiter JD to dynamically extract must-have skills, bonus skills, and CGPA cut-offs.",
             )
             st.session_state["custom_jd_text"] = custom_jd
             role_profile = extract_custom_jd_requirements(custom_jd)
@@ -407,6 +424,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
                 max_value=10.0,
                 step=0.1,
                 value=float(st.session_state["cgpa_input"]),
+                help="Enter your cumulative GPA on a 0.0 to 10.0 scale for eligibility cut-off checks.",
             )
             st.session_state["cgpa_input"] = cgpa
         with m2:
@@ -416,6 +434,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
                 max_value=2000,
                 step=5,
                 value=int(st.session_state["dsa_input"]),
+                help="Total Data Structures, Algorithms, or quantitative aptitude problems solved.",
             )
             st.session_state["dsa_input"] = int(dsa_solved)
         with m3:
@@ -425,6 +444,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
                 max_value=30,
                 step=1,
                 value=int(st.session_state["projects_input"]),
+                help="Number of projects with live demos, GitHub repositories, or hardware prototypes.",
             )
             st.session_state["projects_input"] = int(deployed_projects)
 
@@ -447,6 +467,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
             value=pdf_extracted if pdf_extracted else st.session_state["resume_text_input"],
             height=235,
             placeholder="Paste your resume text (skills, projects, GitHub/live deployment links, achievements)...",
+            help="Paste or edit resume text directly; uploading a PDF above overrides this field.",
         )
         if not pdf_extracted:
             st.session_state["resume_text_input"] = resume_text
@@ -489,22 +510,22 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
     with k1:
         st.markdown(
             f"""
-            <div class="kpi-card">
+            <section class="kpi-card" role="region" aria-label="Placement Readiness Score">
                 <div class="kpi-label">Placement Readiness Score</div>
-                <div class="kpi-value">{evaluation['total_score']} <span style="font-size:1rem;color:#64748b;">/ 100</span></div>
+                <div class="kpi-value">{evaluation['total_score']} <span style="font-size:1rem;color:#475569;">/ 100</span></div>
                 <div class="kpi-sub">Weighted 45 / 25 / 15 / 15 model</div>
-            </div>
+            </section>
             """,
             unsafe_allow_html=True,
         )
     with k2:
         st.markdown(
             f"""
-            <div class="kpi-card">
+            <section class="kpi-card" role="region" aria-label="Readiness Verdict">
                 <div class="kpi-label">Readiness Verdict</div>
                 <div style="margin-top:0.3rem;"><span class="{badge_class}">{evaluation['verdict']}</span></div>
                 <div class="kpi-sub" style="margin-top:0.45rem;">{evaluation['verdict_note'][:78]}...</div>
-            </div>
+            </section>
             """,
             unsafe_allow_html=True,
         )
@@ -513,11 +534,11 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
         gap_color = "#166534" if gap_count == 0 else ("#92400e" if gap_count <= 2 else "#991b1b")
         st.markdown(
             f"""
-            <div class="kpi-card">
+            <section class="kpi-card" role="region" aria-label="Critical Skill Gaps">
                 <div class="kpi-label">Critical Skill Gaps</div>
                 <div class="kpi-value" style="color:{gap_color};">{gap_count}</div>
                 <div class="kpi-sub">{len(evaluation['matched_must'])} of {len(evaluation['matched_must']) + gap_count} must-have skills verified</div>
-            </div>
+            </section>
             """,
             unsafe_allow_html=True,
         )
@@ -525,13 +546,13 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
         elig_color = "#166534" if evaluation["eligible"] else "#991b1b"
         st.markdown(
             f"""
-            <div class="kpi-card">
+            <section class="kpi-card" role="region" aria-label="Eligibility Status">
                 <div class="kpi-label">Eligibility Status</div>
                 <div class="kpi-value" style="font-size:1.25rem;color:{elig_color};margin-top:0.2rem;">
                     {"Eligible" if evaluation["eligible"] else "Below Cut-off"}
                 </div>
                 <div class="kpi-sub">{evaluation['eligibility_label']}</div>
-            </div>
+            </section>
             """,
             unsafe_allow_html=True,
         )
@@ -551,19 +572,31 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
             use_container_width=True,
         )
 
+    sub_summary = " | ".join(
+        f"{dim}: {val:.0f}% (Target {role_profile['benchmarks'].get(dim, 80)}%)"
+        for dim, val in evaluation["subscores"].items()
+    )
+    st.caption(f"Accessible Chart Summary — {sub_summary}")
+
     # Color-coded Skill Breakdown
     st.markdown("### Skill & Evidence Breakdown")
     sk1, sk2, sk3 = st.columns(3)
     with sk1:
         st.markdown("**Verified Strengths**")
         verified = evaluation["matched_must"] + [f"{s} (Bonus)" for s in evaluation["matched_bonus"]]
-        render_skill_pills(verified, "pill-green", "No target skills matched yet—add core skills to your resume.")
+        render_skill_pills(
+            verified,
+            "pill-green",
+            "No target skills matched yet—add core skills to your resume.",
+            list_label="Verified Strengths",
+        )
     with sk2:
         st.markdown("**Missing Must-Have Skills**")
         render_skill_pills(
             evaluation["missing_must"],
             "pill-red",
             "Zero critical gaps! All must-have skills verified.",
+            list_label="Missing Must-Have Skills",
         )
     with sk3:
         st.markdown("**Recommended Bonus Skills**")
@@ -571,6 +604,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
             evaluation["missing_bonus"],
             "pill-amber",
             "All bonus differentiator skills covered!",
+            list_label="Recommended Bonus Skills",
         )
 
     proof_list = evaluation["proof_keywords_found"]
@@ -611,6 +645,7 @@ def render_tab1_readiness(api_key: Optional[str]) -> None:
             file_name="PlacementReady_14_Day_Plan.md",
             mime="text/markdown",
             use_container_width=True,
+            help="Export your personalized 14-day study and project roadmap as a Markdown file.",
         )
 
     roadmap_df = pd.DataFrame(roadmap)
@@ -650,6 +685,7 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
             options=role_choices,
             index=role_choices.index(default_choice),
             key="mock_role_selector",
+            help="Choose which job role's interview rubric and question bank to practice against.",
         )
 
     if selected_mock_role == "Tab 1 Custom Job Description" and evaluation:
@@ -705,7 +741,11 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
             "Transparent rubric weights: **40% Keyword Relevance** · **35% Answer Completeness** · **25% Clarity & Structure**."
         )
     with top_q2:
-        regen_clicked = st.button("Regenerate Questions", use_container_width=True)
+        regen_clicked = st.button(
+            "Regenerate Questions",
+            use_container_width=True,
+            help="Rotate to a fresh set of questions from the structured interview bank.",
+        )
 
     if regen_clicked:
         st.session_state["interview_seed"] = int(st.session_state.get("interview_seed", 0)) + 1
@@ -761,8 +801,13 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
                 key=ans_key,
                 height=110,
                 placeholder="Type your structured technical or STAR response here (aim for 3–5 clear sentences with trade-offs & metrics)...",
+                help="Write your interview response covering domain terms, trade-offs, and a concrete example.",
             )
-            if st.button(f"Evaluate Q{idx + 1} Answer", key=f"eval_btn_{idx}"):
+            if st.button(
+                f"Evaluate Q{idx + 1} Answer",
+                key=f"eval_btn_{idx}",
+                help="Score your answer on Keyword Relevance (40%), Completeness (35%), and Clarity (25%).",
+            ):
                 fb, eval_engine = evaluate_interview_answer(
                     question_obj=q,
                     user_answer=user_answer,
@@ -792,7 +837,7 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
 
                 st.markdown(
                     f"""
-                    <div class="feedback-box">
+                    <section class="feedback-box" role="region" aria-live="polite" aria-label="Mock interview evaluation feedback">
                         <span style="color:#475569;font-size:0.85rem;"><strong>Evaluator:</strong> {eval_engine}</span><br/>
                         <p style="margin:0.45rem 0 0.25rem 0;"><strong>What Worked:</strong> {fb['worked']}</p>
                         <p style="margin:0.25rem 0;"><strong>What Was Missing:</strong> {fb['missing']}</p>
@@ -801,7 +846,7 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
                         <p style="margin:0.35rem 0 0.15rem 0;"><strong>Improvement Suggestions:</strong></p>
                         <ul style="margin:0 0 0.35rem 1.2rem;padding:0;">{suggestions_html}</ul>
                         <p style="margin:0.25rem 0 0 0;"><strong>Model Benchmark Answer:</strong> {fb['model_answer']}</p>
-                    </div>
+                    </section>
                     """,
                     unsafe_allow_html=True,
                 )
@@ -815,8 +860,9 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
     preset_col, input_col = st.columns([1.2, 2.0])
     with preset_col:
         chosen_weak = st.selectbox(
-            "Or pick a sample weak bullet",
+            "Sample Weak Resume Bullet Preset",
             options=["Custom input"] + SAMPLE_WEAK_BULLETS,
+            help="Select a sample passive project bullet or choose Custom input to type your own.",
         )
     with input_col:
         default_weak = "" if chosen_weak == "Custom input" else chosen_weak
@@ -824,9 +870,14 @@ def render_tab2_mock_interview(api_key: Optional[str]) -> None:
             "Weak Resume / Project Bullet",
             value=default_weak,
             placeholder="e.g., Made a weather app using React and API for college project.",
+            help="Enter a passive or unquantified project description to rewrite with strong action verbs.",
         )
 
-    if st.button("Rewrite into ATS-Ready Impact Bullets", type="primary"):
+    if st.button(
+        "Rewrite into ATS-Ready Impact Bullets",
+        type="primary",
+        help="Generate 3 quantified, ATS-ready resume bullet alternatives tailored to the selected role.",
+    ):
         bullets, bullet_engine = rewrite_resume_bullet(
             weak_bullet=weak_bullet_input,
             target_role=active_role_title,
@@ -852,6 +903,7 @@ def render_tab3_placement_cell() -> None:
         uploaded_csv = st.file_uploader(
             "Upload Batch Cohort CSV (optional — defaults to 25-student synthetic demo cohort)",
             type=["csv"],
+            help="Upload a CSV with Department, CGPA, DSA_Solved, Deployed_Projects, and Skills/Resume_Text columns.",
         )
     with src_c2:
         st.write("")
@@ -861,6 +913,7 @@ def render_tab3_placement_cell() -> None:
             file_name="campus_cohort_template.csv",
             mime="text/csv",
             use_container_width=True,
+            help="Download a template CSV matching the expected institutional batch schema.",
         )
 
     cohort_df = sample_raw_df
@@ -901,10 +954,20 @@ def render_tab3_placement_cell() -> None:
     f1, f2 = st.columns(2)
     with f1:
         all_depts = sorted(scored_df["Department"].unique().tolist())
-        selected_depts = st.multiselect("Filter by Department", options=all_depts, default=all_depts)
+        selected_depts = st.multiselect(
+            "Filter by Department",
+            options=all_depts,
+            default=all_depts,
+            help="Include or exclude academic departments from cohort metrics and charts.",
+        )
     with f2:
         all_roles = sorted(scored_df["Target_Role"].unique().tolist())
-        selected_roles = st.multiselect("Filter by Target Role", options=all_roles, default=all_roles)
+        selected_roles = st.multiselect(
+            "Filter by Target Role",
+            options=all_roles,
+            default=all_roles,
+            help="Filter institutional analytics by target campus job role.",
+        )
 
     filtered_df = scored_df[
         scored_df["Department"].isin(selected_depts) & scored_df["Target_Role"].isin(selected_roles)
@@ -925,6 +988,10 @@ def render_tab3_placement_cell() -> None:
     m2.metric("Interview Ready (>=78)", f"{ready_pct}%", f"{ready_count} ready")
     m3.metric("Avg Readiness Score", f"{avg_score} / 100")
     m4.metric("Academic Eligibility", f"{eligible_pct}%")
+    st.caption(
+        f"Accessible Cohort Summary — {total_students} students evaluated, {ready_count} ({ready_pct}%) Interview Ready, "
+        f"average readiness {avg_score}/100, and {eligible_pct}% academically eligible."
+    )
 
     # Department Readiness & Skill Bottlenecks Charts
     dept_summary = (
@@ -972,12 +1039,19 @@ def render_tab3_placement_cell() -> None:
         fig_dept.update_layout(
             title=f"Department Readiness (%) & Average Score ({data_tag})",
             barmode="group",
-            yaxis=dict(range=[0, 108], title="Percentage / Score"),
+            xaxis_title="Academic Department",
+            yaxis_title="Percentage Ready / Average Score",
+            yaxis=dict(range=[0, 108]),
             height=350,
             margin=dict(l=15, r=15, t=42, b=20),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
         st.plotly_chart(fig_dept, use_container_width=True)
+        dept_cap = " | ".join(
+            f"{row['Department']}: {row['Ready_Pct']}% ready (avg {row['Avg_Score']})"
+            for _, row in dept_summary.iterrows()
+        )
+        st.caption(f"Department Breakdown — {dept_cap}")
 
     with c_right:
         if top_bottlenecks:
@@ -995,11 +1069,14 @@ def render_tab3_placement_cell() -> None:
             )
             fig_gap.update_layout(
                 title=f"Top Campus-Wide Skill Bottlenecks ({data_tag})",
-                xaxis=dict(title="Number of Students"),
+                xaxis_title="Number of Students Missing Skill",
+                yaxis_title="Missing Must-Have Skill",
                 height=350,
                 margin=dict(l=15, r=15, t=42, b=20),
             )
             st.plotly_chart(fig_gap, use_container_width=True)
+            gap_cap = ", ".join(f"{sk} ({cnt})" for sk, cnt in top_bottlenecks[:4])
+            st.caption(f"Top Missing Skills — {gap_cap}")
         else:
             st.success("Zero skill bottlenecks across the filtered cohort!")
 
@@ -1022,6 +1099,7 @@ def render_tab3_placement_cell() -> None:
             file_name="PlacementReady_Scored_Cohort.csv",
             mime="text/csv",
             use_container_width=True,
+            help="Download the evaluated student cohort readiness scores and missing skills as CSV.",
         )
 
     display_cols = [
@@ -1056,15 +1134,15 @@ def main() -> None:
     )
     st.markdown(
         f"""
-        <div class="hero-banner">
+        <header class="hero-banner" role="banner" aria-label="PlacementReady application header">
             <p class="hero-title">🎯 PlacementReady — Smart Campus Career Ecosystem</p>
             <p class="hero-subtitle">
                 Connecting Campus Talent with Industry Benchmarks · Weighted Readiness Engine · Structured Mock Coach · TPO Analytics
-                <span style="float:right;font-size:0.82rem;background:rgba(255,255,255,0.16);padding:0.2rem 0.65rem;border-radius:999px;">
+                <span role="status" aria-live="polite" style="float:right;font-size:0.82rem;background:rgba(15,23,42,0.5);color:#ffffff;padding:0.2rem 0.65rem;border-radius:999px;">
                     {ai_status}
                 </span>
             </p>
-        </div>
+        </header>
         """,
         unsafe_allow_html=True,
     )

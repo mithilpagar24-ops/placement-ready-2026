@@ -31,14 +31,14 @@ PlacementReady introduces a **hybrid deterministic + AI architecture** across th
    - Parses PDF resumes (`pypdf` with robust guards for empty, encrypted, or scanned PDFs) or text input, plus a **1-click "Load Sample Student Profile"** toggle for instant testing.
    - Evaluates against 4 pre-loaded campus recruiter profiles (**SDE**, **Data/Business Analyst**, **AI/ML Engineer**, **Automation & Robotics Engineer**) OR any **Custom Pasted Job Description**.
    - Outputs interactive Plotly Bar & Radar benchmark charts, color-coded skill pills (**Verified Strengths**, **Missing Must-Have Skills**, **Recommended Bonus Skills**), and a downloadable **14-Day Action Plan**.
-2. **Tab 2 — AI Mock Interview & Resume Bullet Optimizer:**
-   - Generates **3 targeted technical/behavioral interview questions** probing the student's *actual missing skills* from Tab 1.
-   - Evaluates typed responses with structured feedback (**Score /10**, **What Worked**, **What Was Missing**, **Model Benchmark Answer**).
+2. **Tab 2 — Mock Interview & Resume Bullet Optimizer:**
+   - Allows students to select any target campus role directly (or sync with Tab 1's custom JD) and generates **3 targeted technical/behavioral interview questions** from a structured question bank (`STRUCTURED_INTERVIEW_BANK`).
+   - Evaluates typed responses via a **transparent rule-based rubric** (**40% Keyword Relevance**, **35% Answer Completeness**, **25% Clarity & Structure**) displaying sub-scores, matched/missing concepts, actionable improvement suggestions, and a model benchmark answer.
    - Converts passive project descriptions into quantified, ATS-ready action-verb bullets.
-   - Runs on `gemini-2.5-flash` when `GEMINI_API_KEY` is set, with a **100% offline-ready deterministic rule-based coach** fallback.
+   - Clearly reports `Local Rule-Based Engine (No External AI Connected)` by default, and upgrades to `gemini-2.5-flash` only when `GEMINI_API_KEY` is configured and reachable.
 3. **Tab 3 — Campus Placement Cell Analytics (Institutional View):**
-   - Aggregates cohort readiness across departments (`CSE`, `IT`, `AI & DS`, `ECE`, `Mechatronics`) using a pre-loaded 25-student synthetic batch or any uploaded CSV.
-   - Highlights `% Interview Ready` per department, top campus-wide skill bottlenecks, and prioritized TPO workshop interventions.
+   - Clearly distinguishes **DEMO / SAMPLE DATA ACTIVE** (pre-loaded 25-student synthetic cohort across `CSE`, `IT`, `AI & DS`, `ECE`, `Mechatronics`) from **UPLOADED INSTITUTIONAL DATA ACTIVE** (any uploaded campus CSV).
+   - Highlights `% Interview Ready` per department, top campus-wide skill bottlenecks, prioritized TPO workshop interventions, and CSV export.
 
 ---
 
@@ -144,3 +144,26 @@ streamlit run app.py
    GEMINI_API_KEY = "your_gemini_api_key"
    ```
 5. Click **Deploy**. The app runs immediately with or without an API key.
+
+---
+
+## 9. Testing & Quality Assurance
+
+Run the automated `pytest` unit test suite locally from the repository root:
+
+```bash
+pytest -v
+```
+
+### Covered Unit & Edge-Case Scenarios (`tests/test_scoring_engine.py`)
+- **High-Readiness Profile Scoring:** Validates that strong student profiles score in `[0, 100]`, reach the `Interview Ready (>= 78)` tier, pass academic eligibility, and generate complete 14-day roadmaps and assessment-driven recommendations.
+- **Empty & Minimal Skill Profiles:** Tests empty strings, whitespace, `None`-normalized inputs, minimal resumes, and zero-skill benchmarks to confirm graceful handling with zero `ZeroDivisionError`, `KeyError`, or `TypeError`.
+- **Boundary & Clamping Validation:** Ensures extreme CGPA, DSA, and project inputs clamp strictly within `0–100`, regex boundary matching avoids false positives (e.g., `Java` vs. `JavaScript`, `C++`, `Node.js`, `CI/CD`), custom JD parsing handles empty/structured inputs, and malformed cohort CSV rows are sanitized safely.
+- **Sample Dataset Integrity:** Verifies `ROLE_PROFILES`, `SAMPLE_STUDENT_PROFILES`, `STRUCTURED_INTERVIEW_BANK`, and `get_synthetic_cohort_records()` load all required columns, roles, and non-empty rows.
+- **Deterministic Offline Fallback:** Confirms mock interview generation, transparent rule-based rubric scoring (Keyword Relevance, Completeness, Clarity), and ATS bullet rewriting operate deterministically without `GEMINI_API_KEY` and never claim an external AI model is connected when none is present.
+
+### Accessibility (WCAG AA & Screen-Reader Support)
+- **Descriptive Widget Labels & Tooltips:** Every interactive Streamlit widget includes a clear non-empty label and contextual `help` tooltip.
+- **Semantic Landmarks & Live Regions:** Custom HTML hero banner, KPI cards, skill pill lists, and interview feedback panels use `role="banner"`, `role="region"`, `role="list"` / `role="listitem"`, and `aria-live="polite"`.
+- **WCAG AA Color Contrast:** Custom CSS surfaces enforce explicit dark-on-light text colors and darkened gradient stops (`>= 4.5:1` contrast ratio).
+- **Accessible Charts & Text Summaries:** All Plotly figures include explicit `title`, `xaxis_title`, and `yaxis_title` labels paired with concise `st.caption` screen-reader summaries beneath metrics and charts.
